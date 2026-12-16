@@ -8,7 +8,9 @@ pub mod credman;
 pub mod input;
 pub mod jpeg;
 pub mod monitor;
+pub mod ollama;
 pub mod overlay;
+pub mod picker;
 pub mod probe;
 pub mod tray;
 
