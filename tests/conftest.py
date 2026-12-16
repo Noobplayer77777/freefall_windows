@@ -40,29 +40,12 @@ WINDOWS_KNOWN_FAILURES: dict[str, str] = {
     "tests/test_chatgpt_provider.py::test_signed_out_codex_fails_with_the_sign_in_hint": POSIX_UID,
     "tests/test_chatgpt_provider.py::test_stub_process_round_trip_is_locked_down_on_the_wire": POSIX_UID,
     "tests/test_chatgpt_provider.py::test_usual_install_folders_win_over_earlier_path_folders": POSIX_UID,
-    # tests/test_config_errors.py
-    "tests/test_config_errors.py::test_explicit_config_expands_home": "Path.home() on Windows ignores the HOME the test sets",
     # tests/test_data_dir.py
     "tests/test_data_dir.py::test_brain_still_refuses_a_dir_others_could_write": POSIX_MODES,
     "tests/test_data_dir.py::test_brain_tightens_a_dir_others_could_only_read": POSIX_MODES,
-    "tests/test_data_dir.py::test_cli_then_brain_works_on_a_fresh_home": "Path.home() on Windows ignores the HOME the test sets",
     "tests/test_data_dir.py::test_task_store_creates_a_private_data_dir": POSIX_MODES,
-    # tests/test_elements.py
-    "tests/test_elements.py::test_denied_element_text_never_reaches_the_client": TMP_PATH,
-    "tests/test_elements.py::test_element_command_cannot_bypass_confirmation": TMP_PATH,
-    "tests/test_elements.py::test_element_command_reaches_the_client_with_its_table": TMP_PATH,
-    "tests/test_elements.py::test_planner_gets_the_table_and_acts_by_id": TMP_PATH,
-    "tests/test_elements.py::test_stale_element_result_replans_on_a_newer_frame": TMP_PATH,
-    "tests/test_elements.py::test_tables_only_from_a_target_app_client": TMP_PATH,
-    # tests/test_instant.py
-    "tests/test_instant.py::test_again_repeats_the_last_scroll_and_click_uses_the_pointer": LOOPBACK,
-    "tests/test_instant.py::test_done_check_scroll_down_text_to_posted_event_under_50_ms_no_network": LOOPBACK,
-    "tests/test_instant.py::test_instant_runs_through_gate_and_mode": LOOPBACK,
-    "tests/test_instant.py::test_spoken_click_lands_at_the_pointer_from_push_to_talk": LOOPBACK,
     # tests/test_safety_tasks_capture.py
     "tests/test_safety_tasks_capture.py::test_run_logs_are_owner_only": POSIX_MODES,
-    # tests/test_windows_control.py
-    "tests/test_windows_control.py::test_windows_serve_and_bridge_end_to_end": "known gap: times out on the hosted Windows runner; needs a real Windows machine",
 }
 
 

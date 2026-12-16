@@ -41,6 +41,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections import deque
 from glob import glob
 from pathlib import Path
@@ -149,20 +150,83 @@ def _candidate_dirs(home: Path) -> list[str]:
     return dirs
 
 
+def _win32_security():
+    if sys.platform != "win32":
+        return None
+    try:
+        import win32api
+        import win32con
+        import win32security
+    except ImportError:
+        return None
+    return win32api, win32con, win32security
+
+
 def ownership_issue() -> str | None:
-    """Windows needs a native ownership check before we can trust a CLI."""
-    if not hasattr(os, "getuid"):
-        return (
-            "Freefall could not find a trusted Codex CLI because file ownership checks "
-            "are unavailable on this platform. Choose another provider."
+    """Native ownership check: POSIX getuid/mode or Windows ACLs via pywin32."""
+    if hasattr(os, "getuid") or _win32_security() is not None:
+        return None
+    return (
+        "Freefall could not find a trusted Codex CLI because file ownership checks "
+        "are unavailable on this platform. Choose another provider."
+    )
+
+
+def _safe_owner_windows(path: Path) -> bool:
+    """Owned by SYSTEM, Administrators, TrustedInstaller, or current user; not writable by untrusted SIDs."""
+    mods = _win32_security()
+    if mods is None:
+        return False
+    win32api, win32con, win32security = mods
+    try:
+        tok = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+        user_sid = win32security.ConvertSidToStringSid(
+            win32security.GetTokenInformation(tok, win32security.TokenUser)[0]
         )
-    return None
+        trusted = {
+            user_sid,
+            "S-1-5-18",  # NT AUTHORITY\SYSTEM
+            "S-1-5-32-544",  # BUILTIN\Administrators
+            "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",  # TrustedInstaller
+        }
+        sd = win32security.GetFileSecurity(
+            str(path),
+            win32security.OWNER_SECURITY_INFORMATION | win32security.DACL_SECURITY_INFORMATION,
+        )
+        owner = sd.GetSecurityDescriptorOwner()
+        if owner is None or win32security.ConvertSidToStringSid(owner) not in trusted:
+            return False
+        dacl = sd.GetSecurityDescriptorDacl()
+        if dacl is None:
+            return False
+        write_mask = (
+            0x0002  # FILE_WRITE_DATA
+            | 0x0004  # FILE_APPEND_DATA
+            | 0x00040000  # WRITE_DAC
+            | 0x00080000  # WRITE_OWNER
+            | 0x40000000  # GENERIC_WRITE
+            | 0x10000000  # GENERIC_ALL
+        )
+        for i in range(dacl.GetAceCount()):
+            (ace_type, _flags), mask, sid = dacl.GetAce(i)
+            if ace_type == win32security.ACCESS_ALLOWED_ACE_TYPE and (mask & write_mask):
+                if win32security.ConvertSidToStringSid(sid) not in trusted:
+                    return False
+        return True
+    except OSError:
+        return False
+    except Exception as exc:
+        if type(exc).__name__ == "error":  # pywintypes.error
+            return False
+        raise
 
 
 def _safe_owner(path: Path) -> bool:
     """Owned by root or this user, not writable by others (or by a group that is not wheel/admin)."""
     if ownership_issue():
         return False
+    if not hasattr(os, "getuid"):
+        return _safe_owner_windows(path)
     try:
         st = path.stat()
     except OSError:

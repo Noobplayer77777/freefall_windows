@@ -34,7 +34,9 @@ param(
   # A full Python of the same major.minor that runs pip (CI: actions/setup-python).
   [string] $HostPython = "python",
   [string] $Version = "0.2.0",
-  [string] $WixVersion = "5.0.2"
+  [string] $WixVersion = "5.0.2",
+  # Optional SHA-1 thumbprint of an Authenticode code-signing certificate.
+  [string] $SignThumbprint = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -302,6 +304,17 @@ try {
 }
 
 $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Msi).Hash
+if ($SignThumbprint) {
+  $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+  if (-not $SignTool) { throw "signtool.exe not found on PATH for -SignThumbprint" }
+  & $SignTool.Source sign /fd SHA256 /sha1 $SignThumbprint /tr http://timestamp.digicert.com /td SHA256 (Join-Path $Stage "bin\freefall-windows.exe")
+  if ($LASTEXITCODE -ne 0) { throw "signtool failed for freefall-windows.exe" }
+  & $SignTool.Source sign /fd SHA256 /sha1 $SignThumbprint /tr http://timestamp.digicert.com /td SHA256 $Msi
+  if ($LASTEXITCODE -ne 0) { throw "signtool failed for MSI" }
+  $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Msi).Hash
+  Write-Host "signed $Msi"
+} else {
+  Write-Host "Not signed and not published. Install for a test with: msiexec /i `"$Msi`""
+}
 Write-Host "built $Msi"
 Write-Host "sha256 $Hash"
-Write-Host "Not signed and not published. Install for a test with: msiexec /i `"$Msi`""

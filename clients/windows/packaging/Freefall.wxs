@@ -50,8 +50,9 @@
       <Component Id="StartMenuEntry" Guid="3F6C1B7A-9D2E-4E51-A8C4-6B0F2D9E7C13">
         <Shortcut Id="FreefallStart"
                   Name="Freefall"
-                  Description="Start the Freefall brain and give it tasks"
-                  Target="[INSTALLFOLDER]freefall.cmd"
+                  Description="Launch Freefall for Windows (system tray, voice, and screen overlay)"
+                  Target="[INSTALLFOLDER]bin\freefall-windows.exe"
+                  Arguments="--ui"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Freefall" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
       </Component>

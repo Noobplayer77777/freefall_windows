@@ -54,6 +54,10 @@ pub fn disclosure(a: &Args) -> String {
 /// Windows backends (Windows only).
 pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    if args.is_empty() || args.iter().any(|a| a == "--ui") {
+        return runner::exit_code(win::tray::run_ui());
+    }
     let a = match runner::parse_args(&args) {
         Ok(a) => a,
         Err(e) => {

@@ -122,6 +122,7 @@ def test_doctor_without_posix_ownership_checks(tmp_path, monkeypatch):
     """Windows has no getuid. Neither discovery nor an explicit path can establish trust."""
     exe = make_exe(tmp_path / "bin/codex")
     monkeypatch.delattr(os, "getuid", raising=False)
+    monkeypatch.setattr(chatgpt, "_win32_security", lambda: None)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("PATH", str(exe.parent))
     monkeypatch.delenv("FREEFALL_CODEX_BIN", raising=False)

@@ -1,16 +1,20 @@
 //! The real Windows backends. Compiled on Windows only; every decision they
 //! make lives in the OS-neutral modules next to this one, tested on any OS.
 
+pub mod audio;
 pub mod ax;
 pub mod capture;
+pub mod credman;
 pub mod input;
 pub mod jpeg;
 pub mod monitor;
+pub mod overlay;
 pub mod probe;
+pub mod tray;
 
 use freefall_client_core::backend::Backends;
 use freefall_client_core::privacy::TargetBinding;
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoIncrementMTAUsage, CoInitializeEx};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 
 use crate::winlist;
@@ -18,10 +22,17 @@ use crate::winlist;
 /// Once per process, on the thread that runs the session: per-monitor DPI
 /// awareness (every coordinate is a physical pixel) and a COM apartment.
 pub fn init() -> Result<(), String> {
+    static MTA_COOKIE: std::sync::OnceLock<isize> = std::sync::OnceLock::new();
     // SAFETY: process-wide settings, called before any window or COM object.
     unsafe {
         // Fails when already set (by a manifest): fine either way.
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        // Keep the COM MTA alive across worker-thread exits (e.g., multi-test
+        // runners) so cached WinRT/COM factories are never torn down mid-process.
+        if MTA_COOKIE.get().is_none() {
+            let cookie = CoIncrementMTAUsage().map_err(|e| format!("COM MTA: {e}"))?;
+            let _ = MTA_COOKIE.set(cookie.0 as isize);
+        }
         let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
         if hr.is_err() {
             return Err(format!("COM: {}", windows::core::Error::from(hr)));

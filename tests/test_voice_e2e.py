@@ -211,7 +211,7 @@ def wire(cfg, body, monkeypatch):
     async def run():
         async with serve(Hub(cfg).websocket, "127.0.0.1", 0, origins=[None], max_size=8 << 20) as server:
             port = server.sockets[0].getsockname()[1]
-            async with connect(f"ws://127.0.0.1:{port}/v1/session", max_size=8 << 20) as ws:
+            async with connect(f"ws://127.0.0.1:{port}/v1/session", max_size=8 << 20, proxy=None) as ws:
                 c = Client(ws)
                 await c.send(
                     "session.create",
