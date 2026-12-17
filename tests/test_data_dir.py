@@ -1,5 +1,6 @@
 """~/.freefall holds the brain's control socket, so it must stay private (0700)."""
 
+import ntpath
 import sys
 
 import pytest
@@ -25,9 +26,11 @@ def test_task_store_creates_a_private_data_dir(home):
 
 
 def test_cli_then_brain_works_on_a_fresh_home(home):
+    # Check Windows home resolution even on POSIX runners.
+    assert ntpath.expanduser("~") == str(home)
     TaskStore(home / ".freefall" / "tasks.sqlite").close()
-    expected = home / ".freefall" / ("control-8765.json" if sys.platform == "win32" else "control-8765.sock")
-    assert socket_path(8765) == expected
+    endpoint = "control-8765.json" if sys.platform == "win32" else "control-8765.sock"
+    assert socket_path(8765) == home / ".freefall" / endpoint
 
 
 def test_brain_tightens_a_dir_others_could_only_read(home):
