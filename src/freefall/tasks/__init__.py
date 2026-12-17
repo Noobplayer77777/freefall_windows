@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -40,7 +41,13 @@ class Task:
 
 
 class TaskStore:
-    def __init__(self, path: str | Path = ":memory:", session: str = ""):
+    """`next_id`: where new task ids come from. The brain's Hub passes one
+    counter to every app session, so a task id is never reused while the
+    brain runs: an MCP client still polling an id from before a reconnect
+    gets "unknown task", never a newer task with the same number (public
+    #1039). Without it, ids count from 1 in this store (SQLite AUTOINCREMENT)."""
+
+    def __init__(self, path: str | Path = ":memory:", session: str = "", next_id: Callable[[], int] | None = None):
         in_memory = str(path) == ":memory:"
         if not in_memory:
             # Private like the brain's control socket, which shares this folder.
@@ -48,6 +55,7 @@ class TaskStore:
         self.db = sqlite3.connect(str(path))
         self.db.executescript(SCHEMA)
         self.session = session
+        self.next_id = next_id
         if in_memory:
             # Sessions publish notes for every task. The rowid already orders each task's notes by id.
             self.db.execute("CREATE INDEX notes_by_task ON notes(task_id)")
@@ -60,14 +68,20 @@ class TaskStore:
 
     def add(self, title: str, activate: bool = False) -> Task:
         now = time.time()
+        # The id first: if asking for it fails, nothing has changed yet, and the
+        # active task stays active (public #1178 review: a failed id used to
+        # leave the active task queued in an open transaction the next write
+        # committed).
+        new_id = self.next_id() if self.next_id else None  # None: AUTOINCREMENT
         status = "queued"
-        if activate or self.active() is None:
-            self._deactivate()
-            status = "active"
-        cur = self.db.execute(
-            "INSERT INTO tasks (title, status, created, updated) VALUES (?,?,?,?)", (title, status, now, now)
-        )
-        self.db.commit()
+        with self.db:  # one transaction: both changes, or neither
+            if activate or self.active() is None:
+                self._deactivate()
+                status = "active"
+            cur = self.db.execute(
+                "INSERT INTO tasks (id, title, status, created, updated) VALUES (?,?,?,?,?)",
+                (new_id, title, status, now, now),
+            )
         self.log("task_add", title, cur.lastrowid)
         return Task(cur.lastrowid, title, status)
 
